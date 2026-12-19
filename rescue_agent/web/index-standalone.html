@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>救援机器人任务监控台</title>
+    <style>
+        :root {
+            --primary-cyan: #00f3ff;
+            --bg-dark: #050b14;
+            --panel-bg: rgba(0, 30, 60, 0.4);
+            --danger-red: #ff3333;
+            --color-scan: #00f3ff;
+            --color-rescue: #ffa24d;
+            --color-return: #ffd24d;
+            --color-manual: #b06bff;
+            --color-estop: #ff3333;
+            --color-done: #3dff8d;
+            --text-main: #e0f7fa;
+            --text-dim: #8899a6;
+            --mono: Consolas, 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 50% 50%, #0a1c35 0%, #000 100%),
+                linear-gradient(0deg, transparent 24%, rgba(0, 243, 255, 0.05) 25%, rgba(0, 243, 255, 0.05) 26%, transparent 27%, transparent 74%, rgba(0, 243, 255, 0.05) 75%, rgba(0, 243, 255, 0.05) 76%, transparent 77%, transparent);
+            background-size: 100% 100%, 30px 30px;
+            color: var(--text-main);
+            font-family: 'Segoe UI', 'Microsoft YaHei', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 14px;
+        }
+
+        .mono {
+            font-family: var(--mono);
+        }
+
+        /* ===== 顶栏 ===== */
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 14px 24px;
+            background: linear-gradient(180deg, rgba(0, 243, 255, 0.1) 0%, transparent 100%);
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            flex-shrink: 0;
+        }
+
+        .topbar-title {
+            margin: 0;
+            font-size: 20px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--primary-cyan);
+            font-weight: 600;
+        }
+
+        .mode-switch {
+            display: flex;
+            gap: 6px;
+            margin-left: auto;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 2px;
+            padding: 3px;
+            background: var(--panel-bg);
+        }
+
+        .mode-btn {
+            padding: 5px 16px;
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            letter-spacing: 1px;
+            border-radius: 2px;
+        }
+
+        .mode-btn:hover {
+            color: var(--text-main);
+        }
+
+        .mode-btn.is-active {
+            background: rgba(0, 243, 255, 0.15);
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+            text-shadow: 0 0 5px var(--primary-cyan);
+        }
+
+        /* 连接状态灯 */
+        .conn-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 12px;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 15px;
+            background: rgba(0, 30, 60, 0.4);
+            font-size: 12px;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        .conn-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #555;
+        }
+
+        .conn-pill[data-state="idle"] .conn-dot {
+            background: #555;
+        }
+
+        .conn-pill[data-state="ok"] .conn-dot {
+            background: var(--primary-cyan);
+            box-shadow: 0 0 8px var(--primary-cyan);
+            animation: pulse 1.5s infinite;
+        }
+
+        .conn-pill[data-state="ok"] {
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+        }
+
+        .conn-pill[data-state="error"] .conn-dot {
+            background: var(--danger-red);
+            box-shadow: 0 0 8px var(--danger-red);
+            animation: pulse 1.5s infinite;
+        }
+
+        .conn-pill[data-state="error"] {
+            border-color: var(--danger-red);
+            color: #ffb3b3;
+        }
+
+        /* 错误提示条 */
+        .banner {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 24px;
+            margin: 0 20px 0 20px;
+            border: 1px solid rgba(255, 51, 51, 0.5);
+            border-top: none;
+            background: rgba(120, 20, 20, 0.35);
+            color: #ffb3b3;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .banner[hidden] {
+            display: none;
+        }
+
+        .banner-msg {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .banner-close {
+            background: transparent;
+            border: 1px solid rgba(255, 51, 51, 0.5);
+            color: #ffb3b3;
+            width: 22px;
+            height: 22px;
+            line-height: 1;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: inherit;
+            flex-shrink: 0;
+        }
+
+        .banner-close:hover {
+            background: rgba(255, 51, 51, 0.25);
+            color: #ffffff;
+        }
+
+        /* ===== 主布局 6:4 ===== */
+        .layout {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            min-height: 0;
+            padding: 16px 20px 20px;
+        }
+
+        .left-pane {
+            flex: 6;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .right-pane {
+            flex: 4;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow: hidden;
+        }
+
+        /* ===== 面板通用 ===== */
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.06), inset 0 0 20px rgba(0, 0, 0, 0.3);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 10px;
+            align-self: stretch;
+        }
+
+        .panel-title {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: var(--primary-cyan);
+            text-shadow: 0 0 5px var(--primary-cyan);
+        }
+
+        .panel-note {
+            font-size: 12px;
+            font-family: var(--mono);
+            color: var(--text-dim);
+        }
+
+        /* ===== 地图 ===== */
+        #panel-map {
+            flex: 1;
+            min-height: 0;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .map-wrap {
+            position: relative;
+            height: 100%;
+            max-width: 100%;
+            min-height: 0;
+            aspect-ratio: 1;
+            flex-shrink: 1;
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            grid-template-rows: repeat(20, 1fr);
+            gap: 1px;
+            background: rgba(0, 243, 255, 0.12);
+            border: 1px solid rgba(0, 243, 255, 0.25);
+            box-shadow: inset 0 0 20px rgba(0, 243, 255, 0.05);
+        }
+
+        .map-cell {
+            background: rgba(8, 25, 45, 0.85);
+            position: relative;
+        }
+
+        .map-cell.trail {
+            background: rgba(0, 243, 255, 0.07);
+            box-shadow: inset 0 0 3px rgba(0, 243, 255, 0.06);
+        }
+
+        .map-cell.found::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: var(--danger-red);
+            box-shadow: 0 0 5px var(--danger-red);
+        }
+
+        .map-cell.rescued::after {
+            content: '';
+            position: absolute;
+            top: 28%;
+            left: 32%;
+            width: 8px;
+            height: 5px;
+            transform: rotate(-45deg);
+            border-left: 2px solid var(--color-done);
+            border-bottom: 2px solid var(--color-done);
+            box-shadow: 0 0 4px var(--color-done);
+        }
+
+        .robot-dot {
+            position: absolute;
+            z-index: 5;
+            width: 4.5%;
+            height: 4.5%;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 10px var(--primary-cyan), 0 0 20px rgba(0, 243, 255, 0.5);
+            animation: robot-pulse 1.5s infinite;
+            transition: left 0.3s ease, top 0.3s ease;
+            pointer-events: none;
+        }
+
+        .hidden-cell {
+            visibility: hidden;
+        }
+
+        .map-legend {
+            display: flex;
+            gap: 18px;
+            justify-content: center;
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--text-dim);
+            align-self: stretch;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+        }
+
+        .legend-dot.robot {
+            border-radius: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 6px var(--primary-cyan);
+        }
+
+        .legend-dot.found {
+            background: var(--danger-red);
+        }
+
+        .legend-dot.rescued {
+            width: 9px;
+            height: 5px;
+            border-left: 2px solid var(--color-done);
+            border-bottom: 2px solid var(--color-done);
+            transform: rotate(-45deg);
+            background: none;
+        }
+
+        .legend-dot.trail {
+            background: rgba(0, 243, 255, 0.12);
+            border: 1px solid rgba(0, 243, 255, 0.25);
+        }
+
+        /* ===== 仪表行 ===== */
+        #panel-dash {
+            flex-direction: row;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .dash-card {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid rgba(0, 243, 255, 0.15);
+            background: rgba(0, 20, 45, 0.35);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .dash-label {
+            font-size: 12px;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+        }
+
+        .dash-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary-cyan);
+            font-family: var(--mono);
+            white-space: nowrap;
+        }
+
+        .dash-sub {
+            font-size: 12px;
+            font-family: var(--mono);
+            color: var(--text-dim);
+        }
+
+        .dash-warn {
+            font-size: 12px;
+            color: var(--danger-red);
+            text-shadow: 0 0 5px rgba(255, 51, 51, 0.6);
+        }
+
+        .bar {
+            height: 8px;
+            border: 1px solid rgba(0, 243, 255, 0.25);
+            background: rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 6px var(--primary-cyan);
+            transition: width 0.2s ease, background-color 0.2s ease;
+        }
+
+        .bar-fill.warn {
+            background: var(--danger-red);
+            box-shadow: 0 0 6px var(--danger-red);
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: auto auto;
+            gap: 2px 10px;
+            align-items: end;
+        }
+
+        /* ===== 返航评估 ===== */
+        .status-grid {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .status-grid .eta-danger {
+            color: var(--danger-red);
+            text-shadow: 0 0 5px rgba(255, 51, 51, 0.6);
+            font-weight: 700;
+        }
+
+        /* ===== 待接入区 ===== */
+        #panel-pending {
+            flex-shrink: 0;
+        }
+
+        .pending-grid {
+            display: flex;
+            gap: 10px;
+        }
+
+        .pending-block {
+            flex: 1;
+            height: 64px;
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            background: rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .pending-name {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .pending-tag {
+            font-size: 12px;
+            padding: 1px 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            color: #6b7887;
+        }
+
+        /* ===== 回放控制条 ===== */
+        #panel-replay {
+            flex-shrink: 0;
+            gap: 10px;
+        }
+
+        .replay-btns {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ctl-btn {
+            padding: 6px 18px;
+            background: transparent;
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            color: var(--text-main);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            letter-spacing: 1px;
+            border-radius: 2px;
+        }
+
+        .ctl-btn:hover:not(:disabled) {
+            background: rgba(0, 243, 255, 0.12);
+            border-color: var(--primary-cyan);
+        }
+
+        .ctl-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .ctl-btn-primary {
+            background: rgba(0, 243, 255, 0.15);
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+        }
+
+        .speed-label {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .speed-sel {
+            background: rgba(0, 20, 45, 0.8);
+            color: var(--text-main);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            padding: 5px 8px;
+            font-family: var(--mono);
+            font-size: 12px;
+            border-radius: 2px;
+        }
+
+        .replay-track {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .replay-track input[type="range"] {
+            flex: 1;
+            appearance: none;
+            height: 4px;
+            background: rgba(0, 243, 255, 0.2);
+            outline: none;
+            border-radius: 0;
+        }
+
+        .replay-track input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 6px var(--primary-cyan);
+            cursor: pointer;
+        }
+
+        .replay-track input[type="range"]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border: none;
+            border-radius: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 6px var(--primary-cyan);
+            cursor: pointer;
+        }
+
+        .replay-count {
+            font-size: 12px;
+            font-family: var(--mono);
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        /* ===== 右侧状态卡 ===== */
+        #panel-status {
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 22px 14px;
+            gap: 8px;
+            text-align: center;
+        }
+
+        .status-state {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            text-shadow: 0 0 8px currentColor;
+        }
+
+        .status-state[data-state="PATROL"] { color: var(--color-scan); }
+        .status-state[data-state="GO_RESCUE"] { color: var(--color-rescue); }
+        .status-state[data-state="RESCUING"] { color: var(--color-rescue); }
+        .status-state[data-state="RETURN"] { color: var(--color-return); }
+        .status-state[data-state="MANUAL"] { color: var(--color-manual); }
+        .status-state[data-state="ESTOP"] { color: var(--color-estop); }
+        .status-state[data-state="DONE"] { color: var(--color-done); }
+        .status-state[data-state="STANDBY"] { color: var(--color-return); }
+
+        .status-meta {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        /* ===== 时间线 ===== */
+        #panel-timeline {
+            flex: 1;
+            min-height: 0;
+        }
+
+        .timeline {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            font-family: var(--mono);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .tl-row {
+            display: flex;
+            gap: 10px;
+            padding: 3px 6px;
+            border-left: 2px solid #334455;
+        }
+
+        .tl-time {
+            color: var(--text-dim);
+            flex-shrink: 0;
+        }
+
+        .tl-text {
+            color: var(--text-main);
+            flex: 1;
+            min-width: 0;
+            word-break: break-all;
+        }
+
+        .tl-row.is-alert {
+            border-left-color: var(--danger-red);
+            background: rgba(255, 51, 51, 0.07);
+        }
+
+        .tl-row.is-alert .tl-text {
+            color: #ffb3b3;
+        }
+
+        .tl-row.is-end-ok {
+            border-left-color: var(--color-done);
+        }
+
+        .tl-row.is-end-ok .tl-text {
+            color: var(--color-done);
+        }
+
+        .tl-row.is-end-aborted {
+            border-left-color: var(--danger-red);
+        }
+
+        .tl-row.is-end-aborted .tl-text {
+            color: #ffb3b3;
+        }
+
+        /* ===== 时间线按事件类型分色 ===== */
+        .tl-row.tl-mission {
+            border-left-color: var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.08);
+        }
+
+        .tl-row.tl-mission .tl-text {
+            color: var(--primary-cyan);
+            font-weight: 700;
+        }
+
+        .tl-row.tl-found {
+            border-left-color: var(--danger-red);
+            background: rgba(255, 51, 51, 0.06);
+        }
+
+        .tl-row.tl-found .tl-text {
+            color: #ffb3b3;
+        }
+
+        .tl-row.tl-rescued {
+            border-left-color: var(--color-done);
+            background: rgba(61, 255, 141, 0.06);
+        }
+
+        .tl-row.tl-rescued .tl-text {
+            color: var(--color-done);
+            font-weight: 600;
+        }
+
+        .tl-row.tl-state {
+            border-left-color: var(--color-scan);
+        }
+
+        .tl-row.tl-state .tl-text {
+            color: var(--text-main);
+        }
+
+        .tl-row.tl-estop {
+            border-left-color: var(--danger-red);
+            background: rgba(255, 51, 51, 0.12);
+        }
+
+        .tl-row.tl-estop .tl-text {
+            color: #ffb3b3;
+            font-weight: 700;
+        }
+
+        .tl-row.tl-manual {
+            border-left-color: var(--color-manual);
+            background: rgba(176, 107, 255, 0.08);
+        }
+
+        .tl-row.tl-manual .tl-text {
+            color: #dcc7ff;
+        }
+
+        .tl-row.tl-end-ok {
+            border-left-color: var(--color-done);
+            background: rgba(61, 255, 141, 0.08);
+        }
+
+        .tl-row.tl-end-ok .tl-text {
+            color: var(--color-done);
+            font-weight: 700;
+        }
+
+        .tl-row.tl-end-aborted {
+            border-left-color: var(--danger-red);
+            background: rgba(255, 51, 51, 0.10);
+        }
+
+        .tl-row.tl-end-aborted .tl-text {
+            color: #ffb3b3;
+            font-weight: 700;
+        }
+
+        /* ===== 任务结束卡 ===== */
+        #panel-end {
+            flex-shrink: 0;
+        }
+
+        #panel-end[data-result="COMPLETED"] {
+            border-color: rgba(61, 255, 141, 0.5);
+            box-shadow: 0 0 14px rgba(61, 255, 141, 0.1);
+        }
+
+        #panel-end[data-result="ABORTED"] {
+            border-color: rgba(255, 51, 51, 0.5);
+            box-shadow: 0 0 14px rgba(255, 51, 51, 0.1);
+        }
+
+        .end-head {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            font-family: var(--mono);
+        }
+
+        #panel-end[data-result="COMPLETED"] .end-head { color: var(--color-done); text-shadow: 0 0 6px rgba(61, 255, 141, 0.5); }
+        #panel-end[data-result="ABORTED"] .end-head { color: var(--danger-red); text-shadow: 0 0 6px rgba(255, 51, 51, 0.5); }
+
+        .end-grid {
+            display: grid;
+            grid-template-columns: auto 1fr auto 1fr;
+            gap: 5px 12px;
+            font-size: 13px;
+        }
+
+        .end-grid .key {
+            color: var(--text-dim);
+        }
+
+        .end-grid .val {
+            font-family: var(--mono);
+            color: var(--text-main);
+        }
+
+        /* ===== 动效 ===== */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 243, 255, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 243, 255, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 243, 255, 0); }
+        }
+
+        @keyframes robot-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.55; }
+        }
+
+        /* 窄屏适配（最窄 1200 设计宽度） */
+        @media (max-width: 1300px) {
+            .layout {
+                padding: 12px 14px 16px;
+                gap: 14px;
+            }
+
+            .topbar {
+                padding: 10px 14px;
+            }
+
+            .topbar-title {
+                font-size: 18px;
+            }
+
+            .status-state {
+                font-size: 24px;
+            }
+
+            .dash-value {
+                font-size: 17px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="topbar">
+        <h1 class="topbar-title">救援机器人任务监控台</h1>
+        <nav class="mode-switch" aria-label="模式切换">
+            <button type="button" id="mode-replay" class="mode-btn is-active">回放</button>
+            <button type="button" id="mode-live" class="mode-btn">实时</button>
+        </nav>
+        <div class="conn-pill" id="conn-pill" data-state="idle">
+            <span class="conn-dot"></span>
+            <span id="conn-text">未连接</span>
+        </div>
+    </header>
+
+    <div class="banner" id="banner" hidden>
+        <span id="banner-msg" class="banner-msg"></span>
+        <button type="button" id="banner-close" class="banner-close" aria-label="关闭">×</button>
+    </div>
+
+    <main class="layout">
+
+        <section class="left-pane" aria-label="地图与仪表">
+
+            <div class="panel" id="panel-map">
+                <div class="panel-head">
+                    <span class="panel-title">任务地图</span>
+                    <span class="panel-note" id="map-mission"></span>
+                </div>
+                <div class="map-wrap" id="map-wrap"></div>
+                <div class="map-legend" aria-hidden="true">
+                    <span class="legend-item"><i class="legend-dot robot"></i>机器人</span>
+                    <span class="legend-item"><i class="legend-dot found"></i>已发现</span>
+                    <span class="legend-item"><i class="legend-dot rescued"></i>已救出</span>
+                    <span class="legend-item"><i class="legend-dot trail"></i>已探索</span>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-dash">
+                <div class="dash-card">
+                    <span class="dash-label">电量</span>
+                    <div class="bar"><div class="bar-fill" id="dash-battery-fill"></div></div>
+                    <span class="dash-value" id="dash-battery">—</span>
+                    <span class="dash-warn" id="dash-battery-warn" hidden>低电量，返航中</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">位置</span>
+                    <span class="dash-value mono" id="dash-pos">—</span>
+                    <span class="dash-sub" id="dash-round">第 — 回合</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">探索进度</span>
+                    <div class="bar"><div class="bar-fill" id="dash-explored-fill"></div></div>
+                    <span class="dash-value" id="dash-explored">—</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">人员统计</span>
+                    <div class="stat-grid">
+                        <span class="dash-sub">已发现</span><span class="dash-value mono" id="dash-found">—</span>
+                        <span class="dash-sub">已救出</span><span class="dash-value mono" id="dash-rescued">—</span>
+                        <span class="dash-sub">待救</span><span class="dash-value mono" id="dash-remaining">—</span>
+                    </div>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">返航评估</span>
+                    <div class="status-grid">
+                        <span class="dash-sub" id="dash-eta">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-pending">
+                <div class="panel-head">
+                    <span class="panel-title">待接入传感器</span>
+                </div>
+                <div class="pending-grid">
+                    <div class="pending-block"><span class="pending-name">视频画面</span><span class="pending-tag">待接入</span></div>
+                    <div class="pending-block"><span class="pending-name">红外热源</span><span class="pending-tag">待接入</span></div>
+                    <div class="pending-block"><span class="pending-name">废墟震动</span><span class="pending-tag">待接入</span></div>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-replay">
+                <div class="replay-btns">
+                    <button type="button" id="btn-play" class="ctl-btn ctl-btn-primary">播放</button>
+                    <button type="button" id="btn-restart" class="ctl-btn">重播</button>
+                    <label class="speed-label" for="select-speed">倍速</label>
+                    <select id="select-speed" class="speed-sel">
+                        <option value="0.5">0.5×</option>
+                        <option value="1" selected>1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
+                    </select>
+                </div>
+                <div class="replay-track">
+                    <input type="range" id="range-progress" min="0" max="0" value="0" aria-label="回放进度">
+                    <span class="replay-count" id="replay-count">第 0/0 条</span>
+                </div>
+            </div>
+
+        </section>
+
+        <aside class="right-pane" aria-label="状态与事件">
+
+            <div class="panel" id="panel-status">
+                <span class="status-state" id="status-state">—</span>
+                <div class="status-meta">
+                    <span id="status-meta">任务进行中</span>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-timeline">
+                <div class="panel-head">
+                    <span class="panel-title">事件时间线</span>
+                    <span class="panel-note" id="timeline-count"></span>
+                </div>
+                <div class="timeline" id="timeline" role="log" aria-live="polite"></div>
+            </div>
+
+            <div class="panel" id="panel-end" hidden>
+                <div class="panel-head">
+                    <span class="panel-title">任务结束</span>
+                </div>
+                <div class="end-body" id="end-body"></div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script>
+        // ===== 内嵌真实日志（file:// 打开时回退数据源）=====
+        var EMBEDDED_LOG = [
+            '{"seq":1,"t_ms":8484343,"round":0,"type":"mission_start","mission":"M008175F7","payload":{}}',
+            '{"seq":2,"t_ms":8484343,"round":0,"type":"telemetry","mission":"M008175F7","payload":{"battery":100,"x":0,"y":0,"explored":0,"remaining":0,"state":"PATROL"}}',
+            '{"seq":3,"t_ms":8484343,"round":1,"type":"telemetry","mission":"M008175F7","payload":{"battery":99,"x":1,"y":0,"explored":2,"remaining":0,"state":"PATROL"}}',
+            '{"seq":4,"t_ms":8486625,"round":2,"type":"telemetry","mission":"M008175F7","payload":{"battery":98,"x":2,"y":0,"explored":3,"remaining":1,"state":"PATROL"}}',
+            '{"seq":5,"t_ms":8486625,"round":3,"type":"victim_found","mission":"M008175F7","payload":{"x":1,"y":0}}',
+            '{"seq":6,"t_ms":8486625,"round":3,"type":"state_change","mission":"M008175F7","payload":{"from":"PATROL","to":"GO_RESCUE"}}',
+            '{"seq":7,"t_ms":8486625,"round":3,"type":"telemetry","mission":"M008175F7","payload":{"battery":97,"x":1,"y":0,"explored":4,"remaining":1,"state":"GO_RESCUE"}}',
+            '{"seq":8,"t_ms":8486625,"round":4,"type":"state_change","mission":"M008175F7","payload":{"from":"GO_RESCUE","to":"RESCUING"}}',
+            '{"seq":9,"t_ms":8486625,"round":4,"type":"telemetry","mission":"M008175F7","payload":{"battery":97,"x":1,"y":0,"explored":4,"remaining":1,"state":"RESCUING"}}',
+            '{"seq":10,"t_ms":8486625,"round":5,"type":"telemetry","mission":"M008175F7","payload":{"battery":97,"x":1,"y":0,"explored":4,"remaining":1,"state":"RESCUING"}}',
+            '{"seq":11,"t_ms":8486625,"round":6,"type":"victim_rescued","mission":"M008175F7","payload":{"x":1,"y":0,"index":1}}',
+            '{"seq":12,"t_ms":8486625,"round":6,"type":"telemetry","mission":"M008175F7","payload":{"battery":97,"x":1,"y":0,"explored":4,"remaining":0,"state":"RESCUING"}}',
+            '{"seq":13,"t_ms":8486625,"round":7,"type":"state_change","mission":"M008175F7","payload":{"from":"RESCUING","to":"PATROL"}}',
+            '{"seq":14,"t_ms":8486625,"round":7,"type":"telemetry","mission":"M008175F7","payload":{"battery":96,"x":1,"y":1,"explored":4,"remaining":0,"state":"PATROL"}}',
+            '{"seq":15,"t_ms":8486625,"round":8,"type":"telemetry","mission":"M008175F7","payload":{"battery":95,"x":1,"y":2,"explored":4,"remaining":0,"state":"PATROL"}}',
+            '{"seq":16,"t_ms":8486625,"round":9,"type":"telemetry","mission":"M008175F7","payload":{"battery":94,"x":1,"y":3,"explored":6,"remaining":0,"state":"PATROL"}}',
+            '{"seq":17,"t_ms":8486625,"round":10,"type":"telemetry","mission":"M008175F7","payload":{"battery":93,"x":2,"y":3,"explored":7,"remaining":0,"state":"PATROL"}}',
+            '{"seq":18,"t_ms":8486625,"round":11,"type":"telemetry","mission":"M008175F7","payload":{"battery":92,"x":3,"y":3,"explored":8,"remaining":0,"state":"PATROL"}}',
+            '{"seq":19,"t_ms":8486625,"round":12,"type":"telemetry","mission":"M008175F7","payload":{"battery":91,"x":3,"y":4,"explored":9,"remaining":0,"state":"PATROL"}}',
+            '{"seq":20,"t_ms":8486625,"round":13,"type":"telemetry","mission":"M008175F7","payload":{"battery":90,"x":4,"y":4,"explored":10,"remaining":0,"state":"PATROL"}}',
+            '{"seq":21,"t_ms":8486625,"round":14,"type":"telemetry","mission":"M008175F7","payload":{"battery":89,"x":5,"y":4,"explored":11,"remaining":0,"state":"PATROL"}}',
+            '{"seq":22,"t_ms":8486625,"round":15,"type":"telemetry","mission":"M008175F7","payload":{"battery":88,"x":6,"y":4,"explored":13,"remaining":0,"state":"PATROL"}}',
+            '{"seq":23,"t_ms":8486625,"round":16,"type":"telemetry","mission":"M008175F7","payload":{"battery":87,"x":7,"y":4,"explored":15,"remaining":0,"state":"PATROL"}}',
+            '{"seq":24,"t_ms":8486625,"round":17,"type":"telemetry","mission":"M008175F7","payload":{"battery":86,"x":8,"y":4,"explored":16,"remaining":0,"state":"PATROL"}}',
+            '{"seq":25,"t_ms":8486625,"round":18,"type":"telemetry","mission":"M008175F7","payload":{"battery":85,"x":9,"y":4,"explored":18,"remaining":0,"state":"PATROL"}}',
+            '{"seq":26,"t_ms":8486625,"round":19,"type":"telemetry","mission":"M008175F7","payload":{"battery":84,"x":10,"y":4,"explored":20,"remaining":0,"state":"PATROL"}}',
+            '{"seq":27,"t_ms":8486625,"round":20,"type":"telemetry","mission":"M008175F7","payload":{"battery":83,"x":11,"y":4,"explored":22,"remaining":0,"state":"PATROL"}}',
+            '{"seq":28,"t_ms":8486625,"round":21,"type":"telemetry","mission":"M008175F7","payload":{"battery":82,"x":12,"y":4,"explored":23,"remaining":0,"state":"PATROL"}}',
+            '{"seq":29,"t_ms":8486625,"round":22,"type":"telemetry","mission":"M008175F7","payload":{"battery":81,"x":13,"y":4,"explored":25,"remaining":0,"state":"PATROL"}}',
+            '{"seq":30,"t_ms":8486625,"round":23,"type":"telemetry","mission":"M008175F7","payload":{"battery":80,"x":14,"y":4,"explored":27,"remaining":0,"state":"PATROL"}}',
+            '{"seq":31,"t_ms":8486625,"round":24,"type":"telemetry","mission":"M008175F7","payload":{"battery":79,"x":15,"y":4,"explored":29,"remaining":0,"state":"PATROL"}}',
+            '{"seq":32,"t_ms":8486625,"round":25,"type":"telemetry","mission":"M008175F7","payload":{"battery":78,"x":16,"y":4,"explored":30,"remaining":0,"state":"PATROL"}}',
+            '{"seq":33,"t_ms":8486625,"round":26,"type":"telemetry","mission":"M008175F7","payload":{"battery":77,"x":17,"y":4,"explored":32,"remaining":0,"state":"PATROL"}}',
+            '{"seq":34,"t_ms":8486625,"round":27,"type":"telemetry","mission":"M008175F7","payload":{"battery":76,"x":18,"y":4,"explored":34,"remaining":0,"state":"PATROL"}}',
+            '{"seq":35,"t_ms":8486625,"round":28,"type":"telemetry","mission":"M008175F7","payload":{"battery":75,"x":19,"y":4,"explored":35,"remaining":0,"state":"PATROL"}}',
+            '{"seq":36,"t_ms":8486625,"round":29,"type":"telemetry","mission":"M008175F7","payload":{"battery":74,"x":19,"y":5,"explored":35,"remaining":0,"state":"PATROL"}}',
+            '{"seq":37,"t_ms":8486625,"round":30,"type":"telemetry","mission":"M008175F7","payload":{"battery":73,"x":19,"y":6,"explored":35,"remaining":0,"state":"PATROL"}}',
+            '{"seq":38,"t_ms":8486625,"round":31,"type":"telemetry","mission":"M008175F7","payload":{"battery":72,"x":19,"y":7,"explored":36,"remaining":0,"state":"PATROL"}}',
+            '{"seq":39,"t_ms":8486625,"round":32,"type":"telemetry","mission":"M008175F7","payload":{"battery":71,"x":19,"y":8,"explored":37,"remaining":0,"state":"PATROL"}}',
+            '{"seq":40,"t_ms":8486640,"round":33,"type":"telemetry","mission":"M008175F7","payload":{"battery":70,"x":19,"y":9,"explored":38,"remaining":0,"state":"PATROL"}}',
+            '{"seq":41,"t_ms":8486640,"round":34,"type":"telemetry","mission":"M008175F7","payload":{"battery":69,"x":19,"y":10,"explored":39,"remaining":0,"state":"PATROL"}}',
+            '{"seq":42,"t_ms":8486640,"round":35,"type":"telemetry","mission":"M008175F7","payload":{"battery":68,"x":19,"y":11,"explored":40,"remaining":0,"state":"PATROL"}}',
+            '{"seq":43,"t_ms":8486640,"round":36,"type":"telemetry","mission":"M008175F7","payload":{"battery":67,"x":19,"y":12,"explored":41,"remaining":0,"state":"PATROL"}}',
+            '{"seq":44,"t_ms":8486640,"round":37,"type":"telemetry","mission":"M008175F7","payload":{"battery":66,"x":19,"y":13,"explored":42,"remaining":0,"state":"PATROL"}}',
+            '{"seq":45,"t_ms":8486640,"round":38,"type":"telemetry","mission":"M008175F7","payload":{"battery":65,"x":19,"y":14,"explored":43,"remaining":0,"state":"PATROL"}}',
+            '{"seq":46,"t_ms":8486640,"round":39,"type":"telemetry","mission":"M008175F7","payload":{"battery":64,"x":19,"y":15,"explored":44,"remaining":0,"state":"PATROL"}}',
+            '{"seq":47,"t_ms":8486640,"round":40,"type":"telemetry","mission":"M008175F7","payload":{"battery":63,"x":19,"y":16,"explored":45,"remaining":0,"state":"PATROL"}}',
+            '{"seq":48,"t_ms":8486640,"round":41,"type":"telemetry","mission":"M008175F7","payload":{"battery":62,"x":19,"y":17,"explored":46,"remaining":0,"state":"PATROL"}}',
+            '{"seq":49,"t_ms":8486640,"round":42,"type":"telemetry","mission":"M008175F7","payload":{"battery":61,"x":19,"y":18,"explored":46,"remaining":0,"state":"PATROL"}}',
+            '{"seq":50,"t_ms":8486640,"round":43,"type":"telemetry","mission":"M008175F7","payload":{"battery":60,"x":19,"y":19,"explored":47,"remaining":0,"state":"PATROL"}}',
+            '{"seq":51,"t_ms":8486640,"round":44,"type":"telemetry","mission":"M008175F7","payload":{"battery":59,"x":18,"y":19,"explored":47,"remaining":0,"state":"PATROL"}}',
+            '{"seq":52,"t_ms":8486640,"round":45,"type":"telemetry","mission":"M008175F7","payload":{"battery":58,"x":17,"y":19,"explored":47,"remaining":0,"state":"PATROL"}}',
+            '{"seq":53,"t_ms":8486640,"round":46,"type":"telemetry","mission":"M008175F7","payload":{"battery":57,"x":16,"y":19,"explored":48,"remaining":0,"state":"PATROL"}}',
+            '{"seq":54,"t_ms":8486640,"round":47,"type":"telemetry","mission":"M008175F7","payload":{"battery":56,"x":15,"y":19,"explored":49,"remaining":0,"state":"PATROL"}}',
+            '{"seq":55,"t_ms":8486640,"round":48,"type":"telemetry","mission":"M008175F7","payload":{"battery":55,"x":14,"y":19,"explored":50,"remaining":0,"state":"PATROL"}}',
+            '{"seq":56,"t_ms":8486640,"round":49,"type":"telemetry","mission":"M008175F7","payload":{"battery":54,"x":13,"y":19,"explored":51,"remaining":0,"state":"PATROL"}}',
+            '{"seq":57,"t_ms":8486640,"round":50,"type":"telemetry","mission":"M008175F7","payload":{"battery":53,"x":12,"y":19,"explored":52,"remaining":0,"state":"PATROL"}}',
+            '{"seq":58,"t_ms":8486640,"round":51,"type":"telemetry","mission":"M008175F7","payload":{"battery":52,"x":11,"y":19,"explored":53,"remaining":0,"state":"PATROL"}}',
+            '{"seq":59,"t_ms":8486640,"round":52,"type":"telemetry","mission":"M008175F7","payload":{"battery":51,"x":10,"y":19,"explored":54,"remaining":0,"state":"PATROL"}}',
+            '{"seq":60,"t_ms":8486640,"round":53,"type":"telemetry","mission":"M008175F7","payload":{"battery":50,"x":9,"y":19,"explored":55,"remaining":0,"state":"PATROL"}}',
+            '{"seq":61,"t_ms":8486640,"round":54,"type":"telemetry","mission":"M008175F7","payload":{"battery":49,"x":8,"y":19,"explored":56,"remaining":0,"state":"PATROL"}}',
+            '{"seq":62,"t_ms":8486640,"round":55,"type":"telemetry","mission":"M008175F7","payload":{"battery":48,"x":7,"y":19,"explored":57,"remaining":0,"state":"PATROL"}}',
+            '{"seq":63,"t_ms":8486640,"round":56,"type":"telemetry","mission":"M008175F7","payload":{"battery":47,"x":6,"y":19,"explored":58,"remaining":0,"state":"PATROL"}}',
+            '{"seq":64,"t_ms":8486640,"round":57,"type":"telemetry","mission":"M008175F7","payload":{"battery":46,"x":5,"y":19,"explored":59,"remaining":0,"state":"PATROL"}}',
+            '{"seq":65,"t_ms":8486640,"round":58,"type":"telemetry","mission":"M008175F7","payload":{"battery":45,"x":4,"y":19,"explored":60,"remaining":0,"state":"PATROL"}}',
+            '{"seq":66,"t_ms":8486640,"round":59,"type":"telemetry","mission":"M008175F7","payload":{"battery":44,"x":3,"y":19,"explored":61,"remaining":0,"state":"PATROL"}}',
+            '{"seq":67,"t_ms":8486640,"round":60,"type":"telemetry","mission":"M008175F7","payload":{"battery":43,"x":2,"y":19,"explored":62,"remaining":0,"state":"PATROL"}}',
+            '{"seq":68,"t_ms":8486640,"round":61,"type":"telemetry","mission":"M008175F7","payload":{"battery":42,"x":1,"y":19,"explored":62,"remaining":0,"state":"PATROL"}}',
+            '{"seq":69,"t_ms":8486640,"round":62,"type":"telemetry","mission":"M008175F7","payload":{"battery":41,"x":0,"y":19,"explored":63,"remaining":0,"state":"PATROL"}}',
+            '{"seq":70,"t_ms":8486640,"round":63,"type":"telemetry","mission":"M008175F7","payload":{"battery":40,"x":0,"y":18,"explored":63,"remaining":0,"state":"PATROL"}}',
+            '{"seq":71,"t_ms":8486640,"round":64,"type":"telemetry","mission":"M008175F7","payload":{"battery":39,"x":1,"y":18,"explored":63,"remaining":0,"state":"PATROL"}}',
+            '{"seq":72,"t_ms":8486640,"round":65,"type":"telemetry","mission":"M008175F7","payload":{"battery":38,"x":1,"y":17,"explored":64,"remaining":0,"state":"PATROL"}}',
+            '{"seq":73,"t_ms":8486640,"round":66,"type":"telemetry","mission":"M008175F7","payload":{"battery":37,"x":1,"y":16,"explored":64,"remaining":0,"state":"PATROL"}}',
+            '{"seq":74,"t_ms":8486640,"round":67,"type":"telemetry","mission":"M008175F7","payload":{"battery":36,"x":2,"y":16,"explored":65,"remaining":0,"state":"PATROL"}}',
+            '{"seq":75,"t_ms":8486640,"round":68,"type":"telemetry","mission":"M008175F7","payload":{"battery":35,"x":3,"y":16,"explored":66,"remaining":0,"state":"PATROL"}}',
+            '{"seq":76,"t_ms":8486640,"round":69,"type":"telemetry","mission":"M008175F7","payload":{"battery":34,"x":4,"y":16,"explored":67,"remaining":0,"state":"PATROL"}}',
+            '{"seq":77,"t_ms":8486640,"round":70,"type":"telemetry","mission":"M008175F7","payload":{"battery":33,"x":5,"y":16,"explored":67,"remaining":0,"state":"PATROL"}}',
+            '{"seq":78,"t_ms":8486640,"round":71,"type":"telemetry","mission":"M008175F7","payload":{"battery":32,"x":6,"y":16,"explored":68,"remaining":0,"state":"PATROL"}}',
+            '{"seq":79,"t_ms":8486640,"round":72,"type":"telemetry","mission":"M008175F7","payload":{"battery":31,"x":7,"y":16,"explored":69,"remaining":0,"state":"PATROL"}}',
+            '{"seq":80,"t_ms":8486640,"round":73,"type":"telemetry","mission":"M008175F7","payload":{"battery":30,"x":8,"y":16,"explored":70,"remaining":0,"state":"PATROL"}}',
+            '{"seq":81,"t_ms":8486640,"round":74,"type":"telemetry","mission":"M008175F7","payload":{"battery":29,"x":9,"y":16,"explored":70,"remaining":0,"state":"PATROL"}}',
+            '{"seq":82,"t_ms":8486640,"round":75,"type":"telemetry","mission":"M008175F7","payload":{"battery":28,"x":10,"y":16,"explored":71,"remaining":0,"state":"PATROL"}}',
+            '{"seq":83,"t_ms":8486640,"round":76,"type":"telemetry","mission":"M008175F7","payload":{"battery":27,"x":11,"y":16,"explored":72,"remaining":0,"state":"PATROL"}}',
+            '{"seq":84,"t_ms":8486640,"round":77,"type":"telemetry","mission":"M008175F7","payload":{"battery":26,"x":12,"y":16,"explored":73,"remaining":0,"state":"PATROL"}}',
+            '{"seq":85,"t_ms":8486640,"round":78,"type":"telemetry","mission":"M008175F7","payload":{"battery":25,"x":13,"y":16,"explored":73,"remaining":0,"state":"PATROL"}}',
+            '{"seq":86,"t_ms":8486640,"round":79,"type":"telemetry","mission":"M008175F7","payload":{"battery":24,"x":14,"y":16,"explored":74,"remaining":0,"state":"PATROL"}}',
+            '{"seq":87,"t_ms":8486640,"round":80,"type":"telemetry","mission":"M008175F7","payload":{"battery":23,"x":15,"y":16,"explored":75,"remaining":0,"state":"PATROL"}}',
+            '{"seq":88,"t_ms":8486640,"round":81,"type":"telemetry","mission":"M008175F7","payload":{"battery":22,"x":15,"y":15,"explored":75,"remaining":0,"state":"PATROL"}}',
+            '{"seq":89,"t_ms":8486640,"round":82,"type":"telemetry","mission":"M008175F7","payload":{"battery":21,"x":14,"y":15,"explored":75,"remaining":0,"state":"PATROL"}}',
+            '{"seq":90,"t_ms":8486640,"round":83,"type":"telemetry","mission":"M008175F7","payload":{"battery":20,"x":14,"y":14,"explored":75,"remaining":0,"state":"PATROL"}}',
+            '{"seq":91,"t_ms":8486640,"round":84,"type":"telemetry","mission":"M008175F7","payload":{"battery":19,"x":14,"y":13,"explored":76,"remaining":0,"state":"PATROL"}}',
+            '{"seq":92,"t_ms":8486640,"round":85,"type":"state_change","mission":"M008175F7","payload":{"from":"PATROL","to":"RETURN"}}',
+            '{"seq":93,"t_ms":8486640,"round":85,"type":"telemetry","mission":"M008175F7","payload":{"battery":18,"x":15,"y":13,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":94,"t_ms":8486640,"round":86,"type":"telemetry","mission":"M008175F7","payload":{"battery":17,"x":16,"y":13,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":95,"t_ms":8486640,"round":87,"type":"telemetry","mission":"M008175F7","payload":{"battery":16,"x":17,"y":13,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":96,"t_ms":8486640,"round":88,"type":"telemetry","mission":"M008175F7","payload":{"battery":15,"x":17,"y":12,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":97,"t_ms":8486640,"round":89,"type":"telemetry","mission":"M008175F7","payload":{"battery":14,"x":17,"y":11,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":98,"t_ms":8486640,"round":90,"type":"telemetry","mission":"M008175F7","payload":{"battery":13,"x":17,"y":10,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":99,"t_ms":8486640,"round":91,"type":"telemetry","mission":"M008175F7","payload":{"battery":12,"x":17,"y":9,"explored":77,"remaining":0,"state":"RETURN"}}',
+            '{"seq":100,"t_ms":8486640,"round":92,"type":"telemetry","mission":"M008175F7","payload":{"battery":11,"x":16,"y":9,"explored":78,"remaining":0,"state":"RETURN"}}',
+            '{"seq":101,"t_ms":8486640,"round":93,"type":"telemetry","mission":"M008175F7","payload":{"battery":10,"x":16,"y":8,"explored":78,"remaining":0,"state":"RETURN"}}',
+            '{"seq":102,"t_ms":8486640,"round":94,"type":"telemetry","mission":"M008175F7","payload":{"battery":9,"x":16,"y":7,"explored":79,"remaining":0,"state":"RETURN"}}',
+            '{"seq":103,"t_ms":8486640,"round":95,"type":"telemetry","mission":"M008175F7","payload":{"battery":8,"x":15,"y":7,"explored":79,"remaining":0,"state":"RETURN"}}',
+            '{"seq":104,"t_ms":8486640,"round":96,"type":"telemetry","mission":"M008175F7","payload":{"battery":7,"x":14,"y":7,"explored":79,"remaining":0,"state":"RETURN"}}',
+            '{"seq":105,"t_ms":8486640,"round":97,"type":"telemetry","mission":"M008175F7","payload":{"battery":6,"x":13,"y":7,"explored":79,"remaining":0,"state":"RETURN"}}',
+            '{"seq":106,"t_ms":8486640,"round":98,"type":"telemetry","mission":"M008175F7","payload":{"battery":5,"x":12,"y":7,"explored":80,"remaining":0,"state":"RETURN"}}',
+            '{"seq":107,"t_ms":8486640,"round":99,"type":"telemetry","mission":"M008175F7","payload":{"battery":4,"x":11,"y":7,"explored":80,"remaining":0,"state":"RETURN"}}',
+            '{"seq":108,"t_ms":8486640,"round":100,"type":"telemetry","mission":"M008175F7","payload":{"battery":3,"x":10,"y":7,"explored":81,"remaining":0,"state":"RETURN"}}',
+            '{"seq":109,"t_ms":8486640,"round":101,"type":"telemetry","mission":"M008175F7","payload":{"battery":2,"x":9,"y":7,"explored":82,"remaining":0,"state":"RETURN"}}',
+            '{"seq":110,"t_ms":8486640,"round":102,"type":"telemetry","mission":"M008175F7","payload":{"battery":1,"x":8,"y":7,"explored":83,"remaining":0,"state":"RETURN"}}',
+            '{"seq":111,"t_ms":8486640,"round":103,"type":"telemetry","mission":"M008175F7","payload":{"battery":0,"x":7,"y":7,"explored":83,"remaining":0,"state":"RETURN"}}',
+            '{"seq":112,"t_ms":8486640,"round":103,"type":"mission_end","mission":"M008175F7","payload":{"state":"ABORTED","reason":"battery_empty","rescued":1,"rounds":103,"elapsed_ms":2297}}'
+        ].join('\n');
+
+        // ===== log-parser =====
+        function parseLogText(text) {
+            const records = [];
+            let skipped = 0;
+            for (const raw of text.replace(/^\uFEFF/, '').split('\n')) {
+                const line = raw.trim();
+                if (!line) continue;
+                try {
+                    const rec = JSON.parse(line);
+                    if (typeof rec.seq === 'number' && typeof rec.type === 'string') {
+                        records.push(rec);
+                        continue;
+                    }
+                } catch (e) { /* 不是合法 JSON */ }
+                skipped++;
+            }
+            return { records, skipped };
+        }
+
+        // ===== state-store =====
+        function createStore() {
+            return {
+                mission: null, seq: new Set(), skipped: 0,
+                state: null, battery: null, x: null, y: null, round: 0,
+                explored: null, remaining: null,
+                found: new Map(), rescued: new Map(),
+                events: [], end: null
+            };
+        }
+
+        function applyRecord(store, rec) {
+            if (rec.type === 'mission_start') {
+                const skipped = store.skipped;
+                Object.assign(store, createStore());
+                store.skipped = skipped;
+                store.mission = rec.mission;
+            } else if (store.seq.has(rec.seq)) {
+                return false;
+            }
+            store.seq.add(rec.seq);
+            const p = rec.payload || {};
+            switch (rec.type) {
+                case 'telemetry':
+                    store.state = p.state; store.battery = p.battery;
+                    store.x = p.x; store.y = p.y; store.round = rec.round;
+                    store.explored = p.explored; store.remaining = p.remaining;
+                    break;
+                case 'state_change': store.state = p.to; break;
+                case 'victim_found': store.found.set(p.x + ',' + p.y, { x: p.x, y: p.y }); break;
+                case 'victim_rescued':
+                    store.rescued.set(p.x + ',' + p.y, { x: p.x, y: p.y, index: p.index }); break;
+                case 'mission_end': store.end = Object.assign({ mission: rec.mission }, p); break;
+            }
+            if (rec.type !== 'telemetry') store.events.push(rec);
+            return true;
+        }
+
+        const STATE_LABELS = {
+            PATROL: '巡航搜索',
+            GO_RESCUE: '前往救援',
+            RESCUING: '执行救援',
+            RETURN: '返航',
+            MANUAL: '手动控制',
+            ESTOP: '急停',
+            DONE: '已结束',
+            STANDBY: '待机'
+        };
+
+        const END_STATE_LABELS = {
+            ABORTED: '已中止',
+            COMPLETED: '已完成'
+        };
+
+        const END_REASON_LABELS = {
+            battery_empty: '电量耗尽',
+            low_battery: '低电量返航',
+            completed: '救援完成',
+            operator_quit: '操作员结束任务',
+            loop_end: '任务循环结束'
+        };
+
+        function stateLabel(s) {
+            return STATE_LABELS[s] || s;
+        }
+
+        function endStateLabel(s) {
+            return END_STATE_LABELS[s] || s;
+        }
+
+        function endReasonLabel(s) {
+            return END_REASON_LABELS[s] || s;
+        }
+
+        function formatElapsed(ms) {
+            return (ms / 1000).toFixed(1) + ' 秒';
+        }
+
+        function eventText(rec, t0) {
+            const p = rec.payload || {};
+            switch (rec.type) {
+                case 'mission_start':
+                    return '任务 ' + rec.mission + ' 开始';
+                case 'state_change':
+                    return '状态切换：' + stateLabel(p.from) + ' → ' + stateLabel(p.to);
+                case 'victim_found':
+                    return '发现被困人员，位置 (' + p.x + ', ' + p.y + ')';
+                case 'victim_rescued':
+                    return '第 ' + p.index + ' 名被困人员救援完成，位置 (' + p.x + ', ' + p.y + ')';
+                case 'estop':
+                    return '操作员急停';
+                case 'manual_enter':
+                    return '进入手动控制';
+                case 'manual_exit':
+                    return '退出手动控制，恢复自动运行';
+                case 'mission_end':
+                    return '任务' + endStateLabel(p.state) + '：' + endReasonLabel(p.reason) +
+                        '；救援 ' + p.rescued + ' 人，共 ' + p.rounds + ' 回合，用时 ' + formatElapsed(p.elapsed_ms);
+                default:
+                    return rec.type;
+            }
+        }
+
+        // ===== replay =====
+        const BASE_MS = 150;
+
+        function createReplay(hooks) {
+            const state = {
+                records: [],
+                store: createStore(),
+                trail: new Set(),
+                t0: null,
+                cur: 0,
+                total: 0,
+                playing: false,
+                speed: 1,
+                timer: null
+            };
+
+            function intervalMs() {
+                return BASE_MS / state.speed;
+            }
+
+            function notify() {
+                hooks.onRender({
+                    store: state.store,
+                    trail: state.trail,
+                    t0: state.t0,
+                    cur: state.cur,
+                    total: state.total,
+                    playing: state.playing
+                });
+            }
+
+            function clearTimer() {
+                if (state.timer) {
+                    clearInterval(state.timer);
+                    state.timer = null;
+                }
+            }
+
+            function stop() {
+                clearTimer();
+                state.playing = false;
+            }
+
+            function reset() {
+                stop();
+                state.store = createStore();
+                state.trail = new Set();
+                state.cur = 0;
+                state.t0 = state.records.length ? state.records[0].t_ms : null;
+            }
+
+            function applyOne(rec) {
+                if (rec.type === 'mission_start') {
+                    state.trail.clear();
+                }
+                const applied = applyRecord(state.store, rec);
+                if (!applied) return;
+                const p = rec.payload || {};
+                if (rec.type === 'telemetry' && typeof p.x === 'number' && typeof p.y === 'number') {
+                    state.trail.add(p.x + ',' + p.y);
+                }
+            }
+
+            function applySequence(target) {
+                reset();
+                const end = Math.min(target, state.records.length);
+                for (let i = 0; i < end; i++) {
+                    applyOne(state.records[i]);
+                    state.cur = i + 1;
+                }
+            }
+
+            function load(records) {
+                state.records = records.slice();
+                state.total = state.records.length;
+                reset();
+                notify();
+            }
+
+            function step() {
+                if (state.cur >= state.records.length) {
+                    stop();
+                    notify();
+                    return;
+                }
+                applyOne(state.records[state.cur]);
+                state.cur += 1;
+                if (state.cur >= state.records.length) {
+                    stop();
+                }
+                notify();
+            }
+
+            function start() {
+                if (!state.records.length || state.playing) return;
+                clearTimer();
+                state.playing = true;
+                state.timer = setInterval(step, intervalMs());
+                notify();
+            }
+
+            function pause() {
+                if (!state.playing) return;
+                stop();
+                notify();
+            }
+
+            function toggle() {
+                if (state.playing) pause();
+                else start();
+            }
+
+            function setSpeed(s) {
+                state.speed = s;
+                if (state.playing && state.records.length) {
+                    clearTimer();
+                    state.timer = setInterval(step, intervalMs());
+                }
+                notify();
+            }
+
+            function seek(target) {
+                applySequence(target);
+                notify();
+            }
+
+            function restart() {
+                applySequence(0);
+                notify();
+            }
+
+            function replayFromStart() {
+                applySequence(0);
+                clearTimer();
+                state.playing = true;
+                state.timer = setInterval(step, intervalMs());
+                notify();
+            }
+
+            function dispose() {
+                stop();
+            }
+
+            return {
+                load,
+                start,
+                pause,
+                toggle,
+                restart,
+                replayFromStart,
+                setSpeed,
+                seek,
+                dispose,
+                getState: () => state
+            };
+        }
+
+        // ===== live =====
+        const BRIDGE = 'http://127.0.0.1:8000';
+        const HEALTH_URL = BRIDGE + '/health';
+        const EVENTS_URL = BRIDGE + '/events';
+        const HEALTH_RETRY_MS = 3000;
+
+        /* ★ 实时模式历史补齐：切实时前先拉取 run.jsonl 历史（复用 main 段 fetchBaseLog），
+         * 把已产生的历史记录一次性灌入 store，再订阅 SSE 增量，
+         * 避免"用户打开页面时日志已有 50 条却只看到从当前时刻开始的新数据"。 */
+
+        function createLive(hooks) {
+            const state = {
+                store: createStore(),
+                trail: new Set(),
+                t0: null
+            };
+
+            let es = null;
+            let healthTimer = null;
+            let renderScheduled = false;
+            let historyLoaded = false;
+
+            function emitConn(connState, text) {
+                hooks.onConn(connState, text);
+            }
+
+            function emitError(msg) {
+                hooks.onError(msg);
+            }
+
+            function emitRender() {
+                renderScheduled = false;
+                hooks.onRender({
+                    store: state.store,
+                    trail: state.trail,
+                    t0: state.t0,
+                    cur: 0,
+                    total: 0,
+                    playing: false
+                });
+            }
+
+            function scheduleRender() {
+                if (renderScheduled) return;
+                renderScheduled = true;
+                requestAnimationFrame(emitRender);
+            }
+
+            function storeFirstTms(rec) {
+                if (state.t0 === null && typeof rec.t_ms === 'number') {
+                    state.t0 = rec.t_ms;
+                }
+            }
+
+            function handleData(data) {
+                const lines = String(data || '').replace(/^\uFEFF/, '').split('\n');
+                for (const raw of lines) {
+                    const line = raw.trim();
+                    if (!line) continue;
+                    let rec;
+                    try {
+                        rec = JSON.parse(line);
+                    } catch (e) {
+                        continue;
+                    }
+                    if (typeof rec.seq !== 'number' || typeof rec.type !== 'string') continue;
+                    storeFirstTms(rec);
+                    if (rec.type === 'mission_start') {
+                        state.trail.clear();
+                    }
+                    const applied = applyRecord(state.store, rec);
+                    if (!applied) continue;
+                    const p = rec.payload || {};
+                    if (rec.type === 'telemetry' && typeof p.x === 'number' && typeof p.y === 'number') {
+                        state.trail.add(p.x + ',' + p.y);
+                    }
+                }
+                scheduleRender();
+            }
+
+            function openStream() {
+                es = new EventSource(EVENTS_URL);
+                es.onopen = function () {
+                    emitConn('ok', '实时服务已连接');
+                };
+                es.onmessage = function (ev) {
+                    handleData(ev.data);
+                };
+                es.onerror = function () {
+                    emitConn('error', '实时服务未连接');
+                    emitError('实时服务未连接，请先运行 web\\start_web.bat，等待自动重连…');
+                };
+            }
+
+            function connect() {
+                emitConn('idle', '正在连接…');
+                const probe = function () {
+                    return fetch(HEALTH_URL)
+                        .then(function (res) {
+                            return res.ok;
+                        })
+                        .then(function (ok) {
+                            if (ok) {
+                                clearTimeout(healthTimer);
+                                openStream();
+                            } else {
+                                failHealth();
+                            }
+                        })
+                        .catch(failHealth);
+                };
+                if (!historyLoaded) {
+                    historyLoaded = true;
+                    fetchBaseLog().then(function (text) {
+                        if (text) handleData(text);   /* 先灌入历史，渲染完整轨迹 */
+                        probe();
+                    });
+                } else {
+                    probe();
+                }
+            }
+
+            function failHealth() {
+                emitConn('error', '实时服务未连接');
+                emitError('实时服务未连接，请先运行 web\\start_web.bat');
+                clearTimeout(healthTimer);
+                healthTimer = setTimeout(function () {
+                    connect();
+                }, HEALTH_RETRY_MS);
+            }
+
+            function dispose() {
+                clearTimeout(healthTimer);
+                healthTimer = null;
+                if (es) {
+                    es.close();
+                    es = null;
+                }
+            }
+
+            return {
+                connect,
+                dispose
+            };
+        }
+
+        // ===== ui =====
+        const GRID = 20;
+        const MAX_TL = 200;
+
+        function collectEls() {
+            const get = (id) => document.getElementById(id);
+            return {
+                connPill: get('conn-pill'),
+                connText: get('conn-text'),
+                banner: get('banner'),
+                bannerMsg: get('banner-msg'),
+                bannerClose: get('banner-close'),
+                mapWrap: get('map-wrap'),
+                mapMission: get('map-mission'),
+                panelReplay: get('panel-replay'),
+                btnPlay: get('btn-play'),
+                btnRestart: get('btn-restart'),
+                speedSel: get('select-speed'),
+                rangeProgress: get('range-progress'),
+                replayCount: get('replay-count'),
+                batteryFill: get('dash-battery-fill'),
+                batteryText: get('dash-battery'),
+                batteryWarn: get('dash-battery-warn'),
+                posText: get('dash-pos'),
+                roundText: get('dash-round'),
+                exploredFill: get('dash-explored-fill'),
+                exploredText: get('dash-explored'),
+                foundText: get('dash-found'),
+                rescuedText: get('dash-rescued'),
+                remainingText: get('dash-remaining'),
+                dashEta: get('dash-eta'),
+                statusState: get('status-state'),
+                statusMeta: get('status-meta'),
+                timeline: get('timeline'),
+                timelineCount: get('timeline-count'),
+                panelEnd: get('panel-end'),
+                endBody: get('end-body')
+            };
+        }
+
+        function fmtRel(t_ms, t0) {
+            if (typeof t0 !== 'number') return 'T+?.? 秒';
+            return 'T+' + ((t_ms - t0) / 1000).toFixed(1) + ' 秒';
+        }
+
+        function buildGrid(els) {
+            els.mapWrap.replaceChildren();
+            const cells = new Map();
+            for (let y = 0; y < GRID; y++) {
+                for (let x = 0; x < GRID; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'map-cell';
+                    cell.dataset.slot = x + ',' + y;
+                    els.mapWrap.appendChild(cell);
+                    cells.set(x + ',' + y, cell);
+                }
+            }
+            els.mapCells = cells;
+
+            const robot = document.createElement('div');
+            robot.className = 'robot-dot is-hidden';
+            els.mapWrap.appendChild(robot);
+            els.robot = robot;
+        }
+
+        function setClassIfNeeded(el, cls) {
+            if (el.dataset.cur !== cls) {
+                el.className = cls;
+                el.dataset.cur = cls;
+            }
+        }
+
+        function renderMap(els, store, trail) {
+            if (!els.mapCells) buildGrid(els);
+            els.mapMission.textContent = store.mission ? '任务 ' + store.mission : '';
+
+            const foundK = new Set(store.found ? store.found.keys() : []);
+            const rescuedK = new Set(store.rescued ? store.rescued.keys() : []);
+
+            for (let y = 0; y < GRID; y++) {
+                for (let x = 0; x < GRID; x++) {
+                    const key = x + ',' + y;
+                    let cls = 'map-cell';
+                    if (trail.has(key)) cls += ' trail';
+                    cls += rescuedK.has(key) ? ' rescued' : (foundK.has(key) ? ' found' : '');
+                    setClassIfNeeded(els.mapCells.get(key), cls);
+                }
+            }
+
+            const hasPos = typeof store.x === 'number' && typeof store.y === 'number';
+            els.robot.classList.toggle('is-hidden', !hasPos);
+            if (hasPos) {
+                els.robot.style.left = ((store.x + 0.5) / GRID * 100) + '%';
+                els.robot.style.top = ((store.y + 0.5) / GRID * 100) + '%';
+            }
+        }
+
+        function renderDash(els, store) {
+            const hasTele = store.battery !== null;
+            const bat = hasTele ? Math.max(0, Math.min(100, store.battery)) : 0;
+
+            els.batteryFill.style.width = bat + '%';
+            els.batteryFill.classList.toggle('warn', hasTele && store.battery < 20);
+            els.batteryText.textContent = hasTele ? store.battery : '—';
+            els.batteryWarn.hidden = !(hasTele && store.battery < 20);
+
+            els.posText.textContent = hasTele && store.x !== null ? '(' + store.x + ', ' + store.y + ')' : '—';
+            els.roundText.textContent = hasTele ? '第 ' + store.round + ' 回合' : '第 — 回合';
+
+            const ex = hasTele && store.explored !== null ? store.explored : 0;
+            els.exploredFill.style.width = ex + '%';
+            els.exploredText.textContent = hasTele && store.explored !== null ? store.explored + '%' : '—';
+
+            if (hasTele) {
+                els.foundText.textContent = store.found.size;
+                els.rescuedText.textContent = store.rescued.size;
+                els.remainingText.textContent = store.remaining === null ? '—' : store.remaining;
+            } else {
+                els.foundText.textContent = '—';
+                els.rescuedText.textContent = '—';
+                els.remainingText.textContent = '—';
+            }
+
+            /* 返航评估：电量 = 剩余可走步数（每走一格耗电 1）；
+             * 到基地 (0,0) 所需步数 = 曼哈顿距离 |x| + |y|。
+             * 剩余 ≥ 所需 → 安全；否则红色警告并显示差额。 */
+            if (hasTele && typeof store.x === 'number' && typeof store.y === 'number') {
+                const homeDist = Math.abs(store.x) + Math.abs(store.y);
+                const stepsLeft = store.battery;
+                const margin = stepsLeft - homeDist;
+                if (margin >= 0) {
+                    els.dashEta.textContent = '够用 +' + margin + ' 步';
+                    els.dashEta.classList.remove('eta-danger');
+                } else {
+                    els.dashEta.textContent = '缺 ' + (-margin) + ' 步';
+                    els.dashEta.classList.add('eta-danger');
+                }
+            } else {
+                els.dashEta.textContent = '—';
+                els.dashEta.classList.remove('eta-danger');
+            }
+        }
+
+        function renderStatus(els, store) {
+            const st = store.state;
+            els.statusState.textContent = st ? stateLabel(st) : '—';
+            els.statusState.dataset.state = st || '';
+            if (!store.mission) {
+                els.statusMeta.textContent = '待机';
+            } else if (store.end) {
+                els.statusMeta.textContent = '任务' + endStateLabel(store.end.state) + ' / 任务编号 ' + store.mission;
+            } else {
+                els.statusMeta.textContent = '任务进行中';
+            }
+        }
+
+        function renderTimeline(els, store, t0) {
+            const evs = store.events.slice(-MAX_TL);
+            els.timelineCount.textContent = evs.length ? '共 ' + evs.length + ' 条事件' : '';
+
+            const frag = document.createDocumentFragment();
+            for (const ev of evs) {
+                const row = document.createElement('div');
+                let cls = 'tl-row';
+                const evType = ev.type;
+                switch (evType) {
+                    case 'mission_start':
+                        cls += ' tl-mission';
+                        break;
+                    case 'victim_found':
+                        cls += ' tl-found';
+                        break;
+                    case 'victim_rescued':
+                        cls += ' tl-rescued';
+                        break;
+                    case 'state_change':
+                        cls += ' tl-state';
+                        break;
+                    case 'estop':
+                        cls += ' tl-estop';
+                        break;
+                    case 'manual_enter':
+                    case 'manual_exit':
+                        cls += ' tl-manual';
+                        break;
+                    case 'mission_end':
+                        cls += (ev.payload || {}).state === 'ABORTED' ? ' tl-end-aborted' : ' tl-end-ok';
+                        break;
+                    default:
+                        break;
+                }
+                row.className = cls;
+
+                const time = document.createElement('span');
+                time.className = 'tl-time';
+                time.textContent = fmtRel(ev.t_ms, t0);
+
+                const text = document.createElement('span');
+                text.className = 'tl-text';
+                text.textContent = eventText(ev);
+
+                row.appendChild(time);
+                row.appendChild(text);
+                frag.appendChild(row);
+            }
+            els.timeline.replaceChildren(frag);
+            els.timeline.scrollTop = els.timeline.scrollHeight;
+        }
+
+        function renderEnd(els, store) {
+            if (!store.end) {
+                els.panelEnd.hidden = true;
+                return;
+            }
+            const e = store.end;
+            els.panelEnd.hidden = false;
+            els.panelEnd.dataset.result = e.state;
+
+            const rows = [
+                ['任务编号', e.mission],
+                ['结束状态', endStateLabel(e.state)],
+                ['结束原因', endReasonLabel(e.reason)],
+                ['救援人数', e.rescued + ' 人'],
+                ['回合数', e.rounds + ' 回合'],
+                ['用时', formatElapsed(e.elapsed_ms)]
+            ];
+
+            els.endBody.replaceChildren();
+            const head = document.createElement('div');
+            head.className = 'end-head';
+            head.textContent = '任务' + endStateLabel(e.state);
+            els.endBody.appendChild(head);
+
+            const grid = document.createElement('div');
+            grid.className = 'end-grid';
+            for (const [k, v] of rows) {
+                const key = document.createElement('span');
+                key.className = 'key';
+                key.textContent = k;
+                const val = document.createElement('span');
+                val.className = 'val';
+                val.textContent = v;
+                grid.appendChild(key);
+                grid.appendChild(val);
+            }
+            els.endBody.appendChild(grid);
+        }
+
+        function renderReplay(els, cur, total, playing) {
+            els.btnPlay.textContent = playing ? '暂停' : '播放';
+            els.btnPlay.disabled = total === 0;
+            els.btnRestart.disabled = total === 0;
+            els.rangeProgress.max = String(total);
+            els.rangeProgress.value = String(cur);
+            els.replayCount.textContent = (total > 0 && cur === 0)
+                ? '共 ' + total + ' 条记录'
+                : '第 ' + cur + '/' + total + ' 条';
+        }
+
+        function setConn(els, state, text) {
+            els.connPill.dataset.state = state;
+            els.connText.textContent = text;
+        }
+
+        function setBanner(els, msg) {
+            els.bannerMsg.textContent = msg || '';
+            els.banner.hidden = !msg;
+        }
+
+        function setReplayVisible(els, visible) {
+            els.panelReplay.style.display = visible ? '' : 'none';
+        }
+
+        function renderAll(els, store, trail, t0, cur, total, playing) {
+            renderMap(els, store, trail);
+            renderDash(els, store);
+            renderStatus(els, store);
+            renderTimeline(els, store, t0);
+            renderEnd(els, store);
+            renderReplay(els, cur, total, playing);
+        }
+
+        // ===== main =====
+        const BASE_LOG = [
+            '../build/run.jsonl',
+            'build/run.jsonl',
+            './build/run.jsonl'
+        ];
+
+        const els = collectEls();
+
+        const replay = createReplay({
+            onRender: (s) => renderAll(els, s.store, s.trail, s.t0, s.cur, s.total, s.playing)
+        });
+
+        const live = createLive({
+            onRender: (s) => renderAll(els, s.store, s.trail, s.t0, 0, 0, false),
+            onConn: (st, text) => setConn(els, st, text),
+            onError: (msg) => setBanner(els, msg)
+        });
+
+        let currentMode = 'replay';
+
+        function switchMode(mode) {
+            if (mode === currentMode) return;
+            if (currentMode === 'replay') {
+                replay.dispose();
+            } else {
+                live.dispose();
+            }
+            currentMode = mode;
+
+            document.getElementById('mode-replay').classList.toggle('is-active', mode === 'replay');
+            document.getElementById('mode-live').classList.toggle('is-active', mode === 'live');
+
+            if (mode === 'live') {
+                setReplayVisible(els, false);
+                setBanner(els, null);
+                live.connect();
+            } else {
+                setReplayVisible(els, true);
+            }
+        }
+
+        async function fetchBaseLog() {
+            for (const url of BASE_LOG) {
+                try {
+                    const res = await fetch(url, { cache: 'no-store' });
+                    if (res.ok) {
+                        return await res.text();
+                    }
+                } catch (e) {
+                    /* 继续尝试下一个候选路径 */
+                }
+            }
+            return null;
+        }
+
+        async function loadPlayback() {
+            try {
+                let text = await fetchBaseLog();
+                if (text === null) {
+                    // file:// 协议下 fetch 本地文件会被拦截，回退到内嵌数据（EMBEDDED_LOG 已是字符串）
+                    text = EMBEDDED_LOG;
+                }
+
+                const { records, skipped } = parseLogText(text);
+
+            if (records.length === 0) {
+                setBanner(els, '日志为空，任务尚未开始记录');
+                setConn(els, 'error', '日志为空');
+                renderAll(els, replay.getState().store, replay.getState().trail, null, 0, 0, false);
+                return;
+            }
+
+            if (skipped > 0) {
+                setBanner(els, '有 ' + skipped + ' 行无法解析，已跳过');
+            }
+
+            setConn(els, 'ok', '回放日志已加载');
+            replay.load(records);
+            } catch (err) {
+                console.error('回放加载失败', err);
+                setBanner(els, '日志加载失败：' + err.message);
+                setConn(els, 'error', '加载失败');
+            }
+        }
+
+        document.getElementById('btn-play').addEventListener('click', () => replay.toggle());
+        document.getElementById('btn-restart').addEventListener('click', () => replay.replayFromStart());
+        document.getElementById('select-speed').addEventListener('change', (e) => {
+            replay.setSpeed(parseFloat(e.target.value));
+        });
+        document.getElementById('range-progress').addEventListener('input', (e) => {
+            replay.seek(parseInt(e.target.value, 10));
+        });
+        document.getElementById('banner-close').addEventListener('click', () => setBanner(els, null));
+        document.getElementById('mode-replay').addEventListener('click', () => switchMode('replay'));
+        document.getElementById('mode-live').addEventListener('click', () => switchMode('live'));
+
+        setConn(els, 'idle', '未连接');
+        loadPlayback();
+    </script>
+</body>
+</html>

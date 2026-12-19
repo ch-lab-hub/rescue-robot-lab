@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微型多模态智能机器人 - 智能指控中枢</title>
+    <style>
+        /* 全局样式 - 深空蓝科技风 */
+        :root {
+            --primary-cyan: #00f3ff;
+            --bg-dark: #050b14;
+            --panel-bg: rgba(0, 30, 60, 0.4);
+            --danger-red: #ff3333;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 50% 50%, #0a1c35 0%, #000 100%),
+                linear-gradient(0deg, transparent 24%, rgba(0, 243, 255, 0.05) 25%, rgba(0, 243, 255, 0.05) 26%, transparent 27%, transparent 74%, rgba(0, 243, 255, 0.05) 75%, rgba(0, 243, 255, 0.05) 76%, transparent 77%, transparent);
+            background-size: 100% 100%, 30px 30px;
+            color: #e0f7fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 顶部标题栏 */
+        .header {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            text-align: center;
+            padding: 15px 0;
+            background: linear-gradient(180deg, rgba(0,243,255,0.1) 0%, transparent 100%);
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            z-index: 10;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--primary-cyan);
+        }
+
+        /* 左右分栏布局 */
+        .main-container {
+            display: flex;
+            width: 100%;
+            padding: 70px 20px 20px 20px;
+            box-sizing: border-box;
+            gap: 20px;
+        }
+
+        /* 左侧：视频与感知层 */
+        .left-panel {
+            flex: 6;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* 视频监控框（带四角发光特效） */
+        .video-box {
+            flex: 1;
+            background: #000;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0, 243, 255, 0.1);
+            overflow: hidden;
+        }
+
+        /* 四角装饰 */
+        .video-box::before, .video-box::after {
+            content: ''; position: absolute; width: 20px; height: 20px;
+            border: 2px solid var(--primary-cyan); transition: all 0.3s; z-index: 2;
+        }
+        .video-box::before { top: 0; left: 0; border-right: none; border-bottom: none; }
+        .video-box::after { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+        .video-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.7; /* 压暗一点更有监控感 */
+        }
+
+        /* 监控顶部文字 */
+        .cam-label {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: var(--primary-cyan);
+            font-size: 14px;
+            font-weight: bold;
+            text-shadow: 0 0 5px #000;
+        }
+        .rec-dot {
+            display: inline-block;
+            width: 10px; height: 10px;
+            background: var(--danger-red);
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: blink 1s infinite;
+        }
+
+        /* 底部数据仪表盘 */
+        .data-dashboard {
+            display: flex;
+            gap: 15px;
+            height: 100px;
+        }
+        .data-card {
+            flex: 1;
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .data-card .title { font-size: 12px; color: #8899a6; margin-bottom: 5px; }
+        .data-card .value { font-size: 24px; color: var(--primary-cyan); font-weight: bold; font-family: 'Courier New', Courier, monospace;}
+        .data-card .unit { font-size: 12px; }
+
+        /* 右侧：AI 智能体面板 */
+        .right-panel {
+            flex: 4;
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.05);
+        }
+
+        .ai-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .ai-header h2 { margin: 0; font-size: 18px; text-shadow: 0 0 5px var(--primary-cyan); }
+        
+        /* 智能体状态指示灯 */
+        .status-pill {
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid var(--primary-cyan);
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-dot {
+            width: 8px; height: 8px;
+            background: var(--primary-cyan);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--primary-cyan);
+            animation: pulse 1.5s infinite;
+        }
+
+        /* 终端输出区域 */
+        .terminal-box {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .msg-row {
+            margin-bottom: 15px;
+            padding-left: 10px;
+            border-left: 2px solid transparent;
+        }
+
+        .msg-system { border-left-color: #555; color: #8899a6; }
+        .msg-ai { border-left-color: var(--primary-cyan); color: #e0f7fa; }
+        .msg-alert { border-left-color: var(--danger-red); color: #ffb3b3; background: rgba(255, 51, 51, 0.05); padding: 10px; }
+
+        /* 光标动画 */
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background-color: var(--primary-cyan);
+            animation: blink 0.8s infinite;
+            vertical-align: middle;
+            margin-left: 5px;
+        }
+
+        /* 动画定义 */
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 243, 255, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 243, 255, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 243, 255, 0); } }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部标题 -->
+    <div class="header">
+        <h1 style="margin: 0; font-size: 24px;">微型多模态智能机器人 | 智能指控中枢</h1>
+    </div>
+
+    <div class="main-container">
+        
+        <!-- 左侧区域 -->
+        <div class="left-panel">
+            <!-- 视频监控 -->
+            <div class="video-box">
+                <div class="cam-label"><span class="rec-dot"></span>CAM-01 废墟实时回传</div>
+                <!-- 这里放了一张暗色废墟图作为演示，将来换成你们的视频流地址 -->
+                < img src="https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=1200&q=80" alt="等待视频信号">
+            </div>
+            
+            <!-- 底部数据 -->
+            <div class="data-dashboard">
+                <div class="data-card">
+                    <div class="title">红外热源检测</div>
+                    <div class="value" id="temp-value">36.5<span class="unit">°C</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="title">废墟微震动</div>
+                    <div class="value" id="vib-value">低频<span class="unit">Hz</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="title">系统延迟</div>
+                    <div class="value">45<span class="unit">ms</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧区域 -->
+        <div class="right-panel">
+            <div class="ai-header">
+                <h2>AI 视觉语言模型 (VLM)</h2>
+                <div class="status-pill">
+                    <div class="status-dot"></div>
+                    在线推理中
+                </div>
+            </div>
+            
+            <div class="terminal-box" id="terminal">
+                <!-- 初始系统消息 -->
+                <div class="msg-row msg-system">[系统] 边缘计算节点已连接，视频流接入成功。</div>
+                <div class="msg-row msg-system">[系统] 正在通过 API 连接云端 VLM 大模型...</div>
+                <div class="msg-row msg-ai">[AI分析] 环境扫描中，正在评估废墟结构安全性。</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript 交互逻辑 -->
+    <script>
+        const terminal = document.getElementById('terminal');
+        const tempValue = document.getElementById('temp-value');
+        const vibValue = document.getElementById('vib-value');
+
+        // 模拟的智能体分析话术库
+        const aiAnalyses = [
+            { type: 'ai', text: "画面识别：发现多处断裂的承重梁，结构极不稳定，建议标记为高风险区域。" },
+            { type: 'ai', text: "多模态融合：检测到左侧石板下方有微弱热源，同时传感器捕捉到低频震动。" },
+            { type: 'alert', text: "【紧急警报】红外热成像显示异常高温点（37.2℃），疑似被困人员，请立即前往确认！" },
+            { type: 'ai', text: "路径规划：前方通道狭窄且伴有碎石滑落，建议切换微型履带模式通过。" },
+            { type: 'ai', text: "大模型研判：当前环境属于黄金救援期，建议优先在此区域展开精细化搜索。" }
+        ];
+
+        // 打字机效果函数
+        function typeWriter(text, element, speed = 50) {
+            let i = 0;
+            element.innerHTML = '<span class="cursor"></span>'; // 先放个闪烁光标
+            const cursor = element.querySelector('.cursor');
+            
+            const timer = setInterval(() => {
+                if (i < text.length) {
+                    cursor.insertAdjacentText('beforebegin', text.charAt(i));
+                    i++;
+                } else {
+                    clearInterval(timer);
+                    cursor.remove(); // 打完字移除光标
+                }
+            }, speed);
+        }
+
+        // 模拟实时数据跳动（让界面看起来是活的）
+        setInterval(() => {
+            // 温度在 36.2 到 36.8 之间随机跳动
+            let temp = (36.2 + Math.random() * 0.6).toFixed(1);
+            tempValue.innerHTML = `${temp}<span class="unit">°C</span>`;
+            
+            // 震动状态偶尔变化
+            if(Math.random() > 0.8) {
+                vibValue.innerHTML = `高频<span class="unit">Hz</span>`;
+                vibValue.style.color = '#ff3333'; // 高频变红
+            } else {
+                vibValue.innerHTML = `低频<span class="unit">Hz</span>`;
+                vibValue.style.color = 'var(--primary-cyan)';
+            }
+        }, 2000);
+
+        // 模拟大模型每隔几秒返回一次分析结果
+        let msgIndex = 0;
+        setInterval(() => {
+            if (msgIndex >= aiAnalyses.length) msgIndex = 0; // 循环播放
+            
+            const data = aiAnalyses[msgIndex];
+            const newRow = document.createElement('div');
+            
+            // 根据类型设置样式
+            newRow.className = data.type === 'alert' ? 'msg-row msg-alert' : 'msg-row msg-ai';
+            terminal.appendChild(newRow);
+
+            // 启动打字机效果
+            typeWriter(data.text, newRow, 40);
+
+            // 滚动到底部
+            terminal.scrollTop = terminal.scrollHeight;
+
+            msgIndex++;
+        }, 6000); // 每 6 秒推一条新消息
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{"seq":1,"t_ms":8550593,"round":0,"type":"mission_start","mission":"M008278C1","payload":{}}
+{"seq":2,"t_ms":8551593,"round":3,"type":"victim_found","mission":"M008278C1","payload":{"x":1,"y":0}}
+{"seq":3,"t_ms":8551593,"round":3,"type":"state_change","mission":"M008278C1","payload":{"from":"PATROL","to":"GO_RESCUE"}}
+{"seq":4,"t_ms":8551593,"round":4,"type":"state_change","mission":"M008278C1","payload":{"from":"GO_RESCUE","to":"RESCUING"}}
+{"seq":5,"t_ms":8551593,"round":6,"type":"victim_rescued","mission":"M008278C1","payload":{"x":1,"y":0,"index":1}}
+{"seq":6,"t_ms":8551593,"round":7,"type":"state_change","mission":"M008278C1","payload":{"from":"RESCUING","to":"PATROL"}}
+{"seq":7,"t_ms":8551593,"round":85,"type":"state_change","mission":"M008278C1","payload":{"from":"PATROL","to":"RETURN"}}
+{"seq":8,"t_ms":8551593,"round":103,"type":"mission_end","mission":"M008278C1","payload":{"state":"ABORTED","rescued":1,"rounds":103}}

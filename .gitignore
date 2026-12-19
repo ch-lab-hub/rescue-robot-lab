@@ -1,0 +1,28 @@
+# Build artifacts / 构建产物（可重新编译生成）
+*.exe
+*.o
+*.obj
+*.dll
+*.pdb
+*.ilk
+*.exp
+
+# Runtime logs / 临时运行日志（docs/samples 与 baseline 快照除外）
+*.jsonl
+!rescue_agent/docs/samples/r.jsonl
+*.log
+
+# Temporary / editor files / 临时与编辑器文件
+_tmp_*
+_verify_tmp/
+output/
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# OS / 系统
+desktop.ini

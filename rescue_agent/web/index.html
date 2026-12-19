@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>救援机器人任务监控台</title>
+    <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <h1 class="topbar-title">救援机器人任务监控台</h1>
+        <nav class="mode-switch" aria-label="模式切换">
+            <button type="button" id="mode-replay" class="mode-btn is-active">回放</button>
+            <button type="button" id="mode-live" class="mode-btn">实时</button>
+        </nav>
+        <div class="conn-pill" id="conn-pill" data-state="idle">
+            <span class="conn-dot"></span>
+            <span id="conn-text">未连接</span>
+        </div>
+    </header>
+
+    <div class="banner" id="banner" hidden>
+        <span id="banner-msg" class="banner-msg"></span>
+        <button type="button" id="banner-close" class="banner-close" aria-label="关闭">×</button>
+    </div>
+
+    <main class="layout">
+
+        <section class="left-pane" aria-label="地图与仪表">
+
+            <div class="panel" id="panel-map">
+                <div class="panel-head">
+                    <span class="panel-title">任务地图</span>
+                    <span class="panel-note" id="map-mission"></span>
+                </div>
+                <div class="map-wrap" id="map-wrap"></div>
+                <div class="map-legend" aria-hidden="true">
+                    <span class="legend-item"><i class="legend-dot robot"></i>机器人</span>
+                    <span class="legend-item"><i class="legend-dot found"></i>已发现</span>
+                    <span class="legend-item"><i class="legend-dot rescued"></i>已救出</span>
+                    <span class="legend-item"><i class="legend-dot trail"></i>已探索</span>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-dash">
+                <div class="dash-card">
+                    <span class="dash-label">电量</span>
+                    <div class="bar"><div class="bar-fill" id="dash-battery-fill"></div></div>
+                    <span class="dash-value" id="dash-battery">—</span>
+                    <span class="dash-warn" id="dash-battery-warn" hidden>低电量，返航中</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">位置</span>
+                    <span class="dash-value mono" id="dash-pos">—</span>
+                    <span class="dash-sub" id="dash-round">第 — 回合</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">探索进度</span>
+                    <div class="bar"><div class="bar-fill" id="dash-explored-fill"></div></div>
+                    <span class="dash-value" id="dash-explored">—</span>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">人员统计</span>
+                    <div class="stat-grid">
+                        <span class="dash-sub">已发现</span><span class="dash-value mono" id="dash-found">—</span>
+                        <span class="dash-sub">已救出</span><span class="dash-value mono" id="dash-rescued">—</span>
+                        <span class="dash-sub">待救</span><span class="dash-value mono" id="dash-remaining">—</span>
+                    </div>
+                </div>
+                <div class="dash-card">
+                    <span class="dash-label">返航评估</span>
+                    <div class="status-grid">
+                        <span class="dash-sub" id="dash-eta">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-pending">
+                <div class="panel-head">
+                    <span class="panel-title">待接入传感器</span>
+                </div>
+                <div class="pending-grid">
+                    <div class="pending-block"><span class="pending-name">视频画面</span><span class="pending-tag">待接入</span></div>
+                    <div class="pending-block"><span class="pending-name">红外热源</span><span class="pending-tag">待接入</span></div>
+                    <div class="pending-block"><span class="pending-name">废墟震动</span><span class="pending-tag">待接入</span></div>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-replay">
+                <div class="replay-btns">
+                    <button type="button" id="btn-play" class="ctl-btn ctl-btn-primary">播放</button>
+                    <button type="button" id="btn-restart" class="ctl-btn">重播</button>
+                    <label class="speed-label" for="select-speed">倍速</label>
+                    <select id="select-speed" class="speed-sel">
+                        <option value="0.5">0.5×</option>
+                        <option value="1" selected>1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
+                    </select>
+                </div>
+                <div class="replay-track">
+                    <input type="range" id="range-progress" min="0" max="0" value="0" aria-label="回放进度">
+                    <span class="replay-count" id="replay-count">第 0/0 条</span>
+                </div>
+            </div>
+
+        </section>
+
+        <aside class="right-pane" aria-label="状态与事件">
+
+            <div class="panel" id="panel-status">
+                <span class="status-state" id="status-state">—</span>
+                <div class="status-meta">
+                    <span id="status-meta">任务进行中</span>
+                </div>
+            </div>
+
+            <div class="panel" id="panel-timeline">
+                <div class="panel-head">
+                    <span class="panel-title">事件时间线</span>
+                    <span class="panel-note" id="timeline-count"></span>
+                </div>
+                <div class="timeline" id="timeline" role="log" aria-live="polite"></div>
+            </div>
+
+            <div class="panel" id="panel-end" hidden>
+                <div class="panel-head">
+                    <span class="panel-title">任务结束</span>
+                </div>
+                <div class="end-body" id="end-body"></div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
