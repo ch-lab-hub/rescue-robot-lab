@@ -15,6 +15,15 @@ A disaster-rescue robot simulation lab: autonomous navigation, victim detection,
 | [`rescue_agent/`](rescue_agent/) | Main simulator: perception → decision → execution loop, BFS pathfinding, risk-aware exploration, JSON Lines mission logs, browser dashboard. / 主仿真程序：感知→决策→执行闭环、BFS 寻路、风险规避探索、JSON Lines 任务日志、浏览器仪表盘。 |
 | [`rescue_baseline/`](rescue_baseline/) | Baseline snapshots: golden output of the earlier build (self-test, FSM, HAL, keys, report-check), for regression comparison. / 基线快照：早期版本的黄金输出（自检、状态机、执行层、按键、日志校验），用于回归对比。 |
 
+## Requirements / 环境要求
+
+- Windows: MinGW-w64 (`gcc` + `make`/`mingw32-make`) on `PATH`, or run `build\build.bat` with MinGW installed / Windows：PATH 中有 MinGW-w64（gcc + make/mingw32-make），或装好 MinGW 后直接运行 `build\build.bat`
+- Linux: `gcc` + `make` + pthread / Linux：gcc + make + pthread
+- Browser for the dashboard / 浏览器（用于仪表盘）
+
+Note: prebuilt `.exe` files are intentionally excluded from git (see `.gitignore`); build from source first.
+注意：编译好的 `.exe` 按 `.gitignore` 刻意不入库，需先从源码编译。
+
 ## Quick start / 快速开始
 
 ```bash

@@ -6,6 +6,9 @@ Main simulator: an autonomous robot agent that explores an unknown grid map, det
 
 ## Build / 编译
 
+Requires MinGW-w64 (gcc + make) on Windows, or gcc + make on Linux. Prebuilt exes are not in git.
+需要 Windows 装 MinGW-w64（gcc + make），或 Linux 装 gcc + make；可执行文件不入库。
+
 ```bash
 # Windows (Git Bash / MinGW)
 make                       # 或 mingw32-make，或直接运行 build\build.bat
